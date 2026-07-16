@@ -19,8 +19,8 @@ jobs:
     permissions:
       contents: write
     strategy:
+      fail-fast: false
       matrix:
-        fail-fast: false
         include:
           # amd64 bridges
           - goos: linux
