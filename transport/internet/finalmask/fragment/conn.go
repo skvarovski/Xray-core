@@ -43,6 +43,26 @@ func (c *fragmentConn) Splice() bool {
 	return true
 }
 
+// closeWriteConn is satisfied by *net.TCPConn/*net.UnixConn and by other finalmask
+// TCP wrappers (e.g. sudoku.wrappedConn). It mirrors the interface asserted by
+// github.com/xtls/reality (reality.CloseWriteConn), which fragmentConn must satisfy
+// whenever it ends up as the outermost finalmask wrapper on a REALITY server inbound.
+type closeWriteConn interface {
+	CloseWrite() error
+}
+
+// CloseWrite delegates the TCP half-close to the underlying connection. It is required
+// so that fragmentConn satisfies reality.CloseWriteConn; without it the REALITY server
+// panics ("interface conversion: *fragmentConn is not reality.CloseWriteConn: missing
+// method CloseWrite") once fragment becomes the outermost finalmask wrapper, which is
+// the case after #6331 reversed the TCP mask wrapping order via slices.Backward.
+func (c *fragmentConn) CloseWrite() error {
+	if raw, ok := c.Conn.(closeWriteConn); ok {
+		return raw.CloseWrite()
+	}
+	return net.ErrClosed
+}
+
 // lengthForSegment returns the length range (min, max) for the given segment index (0-based).
 // Clamps to the last entry when the index exceeds the list length.
 func (c *fragmentConn) lengthForSegment(segIdx int) (int64, int64) {
